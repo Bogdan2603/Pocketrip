@@ -1,11 +1,13 @@
 package ro.pocketrip.controllers;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.services.GenerationOutcome;
 import ro.pocketrip.services.GenerationResult;
 import ro.pocketrip.services.GenerationService;
+import ro.pocketrip.services.UsageResult;
 
 @RestController
 @RequestMapping("/api/users")
@@ -26,12 +28,18 @@ public class GenerationController
 
     @PostMapping("/{userId}/generations")
     public ResponseEntity<GenerationResult> generate(@PathVariable Long userId,
-                                                     @RequestBody GenerationRequest request)
+                                                     @Valid @RequestBody GenerationRequest request)
     {
         GenerationResult result = service.requestGeneration(userId, request.documentsCount(),
                 request.acceptExtra());
         if(result.outcome() == GenerationOutcome.LIMIT_REACHED)
             return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(result);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    @GetMapping("/{userId}/usage")
+    public UsageResult usageResult(@PathVariable Long userId)
+    {
+        return service.usage(userId);
     }
 }

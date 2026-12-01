@@ -12,6 +12,7 @@ import ro.pocketrip.repositories.PlanRepository;
 import ro.pocketrip.repositories.SubscriptionRepository;
 import ro.pocketrip.repositories.UserRepository;
 import ro.pocketrip.services.events.PlanChangedEvent;
+import ro.pocketrip.services.exceptions.NoActiveSubscriptionException;
 import ro.pocketrip.services.exceptions.PlanNotFoundException;
 import ro.pocketrip.services.exceptions.SubscriptionNotFoundException;
 import ro.pocketrip.services.exceptions.UserNotFoundException;
@@ -128,5 +129,11 @@ public class SubscriptionService
         log.info("User {} a schimbat planul pe {}", userId, newPlanId);
         events.publishEvent(new PlanChangedEvent(userId, oldPlanId, newPlanId));
         return salvat;
+    }
+
+    public Subscription getActive(Long userId)
+    {
+        return sub.findByUserIdAndStatus(userId, "ACTIVE")
+                .orElseThrow( () -> new NoActiveSubscriptionException(userId));
     }
 }

@@ -1,12 +1,17 @@
 package ro.pocketrip.controllers;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import ro.pocketrip.dto.CurrentSubscriptionDto;
 import ro.pocketrip.dto.UserCreateRequest;
 import ro.pocketrip.dto.UserDto;
+import ro.pocketrip.mappers.PlanMapper;
 import ro.pocketrip.mappers.UserMapper;
+import ro.pocketrip.models.Subscription;
 import ro.pocketrip.models.User;
+import ro.pocketrip.services.SubscriptionService;
 import ro.pocketrip.services.UserService;
 
 import java.util.List;
@@ -18,10 +23,15 @@ public class UserController
     private final UserService userService;
     private final UserMapper userMapper;
 
-    public UserController(UserService userService, UserMapper userMapper)
+    private final SubscriptionService subscriptionService;
+    private final PlanMapper planMapper;
+
+    public UserController(UserService userService, UserMapper userMapper, SubscriptionService subscriptionService, PlanMapper planMapper)
     {
         this.userService = userService;
         this.userMapper = userMapper;
+        this.subscriptionService = subscriptionService;
+        this.planMapper = planMapper;
     }
 
     @GetMapping
@@ -39,7 +49,7 @@ public class UserController
     }
 
     @PostMapping
-    public ResponseEntity<UserDto> create(@RequestBody UserCreateRequest request)
+    public ResponseEntity<UserDto> create(@Valid @RequestBody UserCreateRequest request)
     {
         User user = new User();
         user.setEmail(request.email());
@@ -52,9 +62,28 @@ public class UserController
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserDto> update(@PathVariable Long id, @RequestBody UserDto userDto)
+    public ResponseEntity<UserDto> update(@PathVariable Long id,@Valid @RequestBody UserDto userDto)
     {
         User updated = userService.update(id, userMapper.toEntity(userDto));
         return ResponseEntity.ok(userMapper.toDto(updated));
+    }
+
+    @GetMapping("/{userId}/subscription")
+    public CurrentSubscriptionDto currentSubscription(@PathVariable Long userId)
+    {
+        Subscription s = subscriptionService.getActive(userId);
+        return new CurrentSubscriptionDto(
+                s.getId(),
+                s.getStartDate(),
+                s.getStatus(),
+                planMapper.toDto(s.getPlan())
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        userService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

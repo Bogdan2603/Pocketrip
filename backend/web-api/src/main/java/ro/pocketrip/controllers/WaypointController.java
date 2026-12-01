@@ -1,11 +1,14 @@
 package ro.pocketrip.controllers;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.WaypointDto;
 import ro.pocketrip.mappers.WaypointMapper;
 import ro.pocketrip.models.Waypoint;
 import ro.pocketrip.repositories.WaypointRepository;
+import ro.pocketrip.services.WaypointService;
 
 import java.util.List;
 
@@ -13,63 +16,44 @@ import java.util.List;
 @RequestMapping("/api/waypoints")
 public class WaypointController
 {
-    private final WaypointRepository waypointRepository;
+    private final WaypointService service;
     private final WaypointMapper mapper;
 
-    public WaypointController(WaypointRepository waypointRepository, WaypointMapper mapper)
+    public WaypointController(WaypointService service, WaypointMapper mapper)
     {
-        this.waypointRepository = waypointRepository;
+        this.service = service;
         this.mapper = mapper;
     }
 
     @GetMapping
     public List<WaypointDto> getAll()
     {
-        return waypointRepository.findAll()
-                .stream()
-                .map(mapper::toDto)
-                .toList();
-    }
-
-    @PostMapping
-    public WaypointDto create(@RequestBody WaypointDto dto)
-    {
-        Waypoint saved = waypointRepository.save(mapper.toEntity(dto));
-        return mapper.toDto(saved);
+        return service.getAll().stream().map(mapper::toDto).toList();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<WaypointDto> getById(@PathVariable Long id)
+    public WaypointDto getById(@PathVariable Long id)
     {
-        return waypointRepository.findById(id)
-                .map(mapper::toDto)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return mapper.toDto(service.getById(id));
     }
 
-    @PutMapping("{id}")
-    public ResponseEntity <WaypointDto> update (@PathVariable Long id, @RequestBody Waypoint dto)
+    @PostMapping
+    public ResponseEntity<WaypointDto> create(@Valid @RequestBody WaypointDto dto)
     {
-        return waypointRepository.findById(id)
-                .map( point ->
-                {
-                    point.setName(dto.getName());
-                    point.setCity(dto.getCity());
-                    point.setCountryCode(dto.getCountryCode());
-                    return ResponseEntity.ok(mapper.toDto(waypointRepository.save(point)));
-                })
-                .orElse(ResponseEntity.notFound().build());
+        Waypoint saved = service.create(mapper.toEntity(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
     }
 
-    @DeleteMapping("{id}")
-    public ResponseEntity <Void> delete(@PathVariable Long id)
+    @PutMapping("/{id}")
+    public WaypointDto update(@PathVariable Long id, @Valid @RequestBody WaypointDto dto)
     {
-        if(!waypointRepository.existsById(id))
-            return ResponseEntity.notFound().build();
-        else
-        {
-            waypointRepository.deleteById(id);
-            return ResponseEntity.noContent().build();
-        }
+        return mapper.toDto(service.update(id, mapper.toEntity(dto)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

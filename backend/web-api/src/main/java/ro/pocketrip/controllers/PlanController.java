@@ -1,5 +1,6 @@
 package ro.pocketrip.controllers;
 
+import jakarta.validation.Valid;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
@@ -44,14 +45,14 @@ public class PlanController
     }
 
     @PostMapping
-    public ResponseEntity<PlanDto> create(@RequestBody PlanDto dto)
+    public ResponseEntity<PlanDto> create(@Valid @RequestBody PlanDto dto)
     {
         Plan saved = planService.create(mapper.toEntity(dto));
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PlanDto> update(@PathVariable Long id, @RequestBody PlanDto dto)
+    public ResponseEntity<PlanDto> update(@PathVariable Long id,@Valid @RequestBody PlanDto dto)
     {
         Plan updated = planService.update(id, mapper.toEntity(dto));
         return ResponseEntity.ok(mapper.toDto(updated));

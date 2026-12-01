@@ -1,5 +1,6 @@
 package ro.pocketrip.controllers;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -40,14 +41,14 @@ public class SubscriptionController
     }
 
     @PostMapping
-    public ResponseEntity<SubscriptionDto> create(@RequestBody SubscriptionDto dto)
+    public ResponseEntity<SubscriptionDto> create(@Valid @RequestBody SubscriptionDto dto)
     {
         Subscription saved = service.create(dto.userId(), dto.planId(), mapper.toEntity(dto));
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<SubscriptionDto> update(@PathVariable Long id,@RequestBody SubscriptionDto dto)
+    public ResponseEntity<SubscriptionDto> update(@PathVariable Long id,@Valid @RequestBody SubscriptionDto dto)
     {
         Subscription updated = service.update(id, dto.userId(), dto.planId(), mapper.toEntity(dto));
         return ResponseEntity.ok(mapper.toDto(updated));
@@ -63,7 +64,7 @@ public class SubscriptionController
 
     @PostMapping("/user/{userId}/change-plan")
     public ResponseEntity<SubscriptionDto> changePlan(@PathVariable Long userId,
-                                                      @RequestBody ChangePlanRequest request)
+                                                      @Valid @RequestBody ChangePlanRequest request)
     {
         Subscription nou = service.changePlan(userId, request.planId());
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(nou));

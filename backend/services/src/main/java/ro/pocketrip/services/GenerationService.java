@@ -97,4 +97,27 @@ public class GenerationService
         g.setCreatedAt(LocalDateTime.now());
         return generations.save(g);
     }
+
+    public UsageResult usage(Long userId)
+    {
+        Plan plan = planOf(userId);
+
+        LocalDate today = LocalDate.now();
+        LocalDateTime dayStart   = today.atStartOfDay();
+        LocalDateTime dayEnd     = today.plusDays(1).atStartOfDay();
+        LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime monthEnd   = today.withDayOfMonth(1).plusMonths(1).atStartOfDay();
+
+        long usedToday = generations.countByUserIdAndStatusAndExtraFalseAndCreatedAtBetween(userId, "SUCCESS",
+        dayStart, dayEnd);
+
+        long usedMonth = generations.countByUserIdAndStatusAndExtraFalseAndCreatedAtBetween(userId, "SUCCESS",
+                monthStart, monthEnd);
+
+        boolean can = withinLimit(plan.getMaxUsesPerDay(), usedToday)
+                && withinLimit(plan.getMaxUsesPerMonth(), usedMonth);
+
+        return new UsageResult(usedToday, plan.getMaxUsesPerDay(), usedMonth,
+                plan.getMaxUsesPerMonth(), can, plan.getExtraPrice());
+    }
 }
