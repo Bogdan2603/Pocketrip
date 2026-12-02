@@ -82,7 +82,7 @@ public class WaypointsController {
             return "waypoints/create";
         }
         Waypoint salvat = repository.save(waypoint.toEntity());
-        redirect.addFlashAttribute("message", "Punctul „" + salvat.getName() + "” a fost adăugat.");
+        redirect.addFlashAttribute("message", "Punctul „" + "” a fost adăugat.");
         return "redirect:/waypoints/" + salvat.getId();
     }
 

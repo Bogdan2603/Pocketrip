@@ -3,11 +3,23 @@ package ro.pocketrip.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
 public record WaypointDto(
         Long id,
-        @NotBlank(message = "Numele este obligatoriu") String name,
+        Long tripId,
+        Long generationId,
+        String title,
+        String type,
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        String address,
+        String countryCode,
         String city,
-        @Pattern(regexp = "[A-Z]{2}", message = "Codul tarii trebuie sa aiba 2 litere mari, ex. RO") String countryCode
-)
-{
-}
+        BigDecimal latitude,
+        BigDecimal longitude,
+        String bookingCode,
+        boolean edited,
+        LocalDateTime updatedAt
+) {}

@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,7 +23,8 @@ public class GlobalExceptionHandler
             UserNotFoundException.class,
         SubscriptionNotFoundException.class,
             NoActiveSubscriptionException.class,
-            WaypointNotFoundException.class})
+            WaypointNotFoundException.class,
+            TripMemberNotFoundException.class})
     public ResponseEntity<String> handleNotFound(RuntimeException ex)
     {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
@@ -53,5 +55,29 @@ public class GlobalExceptionHandler
                 "status", 400,
                 "message", "Datele trimise nu sunt valide",
                 "fields", fields));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleBadJson(HttpMessageNotReadableException ex)
+    {
+        return ResponseEntity.badRequest().body(Map.of(
+                "status", 400,
+                "message", "Corpul cererii nu este un JSON valid"));
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<String> handleBusinessRule(BusinessRuleException ex)
+    {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(PremiumFeatureException.class)
+    public ResponseEntity<String> handlePremium(PremiumFeatureException ex) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<String> handleInvalidToken(InvalidTokenException ex) {
+        return ResponseEntity.badRequest().body(ex.getMessage());
     }
 }

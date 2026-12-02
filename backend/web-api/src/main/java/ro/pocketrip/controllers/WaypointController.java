@@ -5,17 +5,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.WaypointDto;
+import ro.pocketrip.dto.WaypointRequest;
 import ro.pocketrip.mappers.WaypointMapper;
 import ro.pocketrip.models.Waypoint;
-import ro.pocketrip.repositories.WaypointRepository;
 import ro.pocketrip.services.WaypointService;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/waypoints")
+@RequestMapping("/api")
 public class WaypointController
 {
+
     private final WaypointService service;
     private final WaypointMapper mapper;
 
@@ -25,32 +26,33 @@ public class WaypointController
         this.mapper = mapper;
     }
 
-    @GetMapping
-    public List<WaypointDto> getAll()
+    @GetMapping("/trips/{tripId}/waypoints")
+    public List<WaypointDto> getForTrip(@PathVariable Long tripId)
     {
-        return service.getAll().stream().map(mapper::toDto).toList();
+        return service.getForTrip(tripId).stream().map(mapper::toDto).toList();
     }
 
-    @GetMapping("/{id}")
+    @PostMapping("/trips/{tripId}/waypoints")
+    public ResponseEntity<WaypointDto> create(@PathVariable Long tripId,
+                                              @Valid @RequestBody WaypointRequest req)
+    {
+        Waypoint saved = service.create(tripId, mapper.toEntity(req));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
+    }
+
+    @GetMapping("/waypoints/{id}")
     public WaypointDto getById(@PathVariable Long id)
     {
         return mapper.toDto(service.getById(id));
     }
 
-    @PostMapping
-    public ResponseEntity<WaypointDto> create(@Valid @RequestBody WaypointDto dto)
+    @PutMapping("/waypoints/{id}")
+    public WaypointDto update(@PathVariable Long id, @Valid @RequestBody WaypointRequest req)
     {
-        Waypoint saved = service.create(mapper.toEntity(dto));
-        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
+        return mapper.toDto(service.update(id, mapper.toEntity(req)));
     }
 
-    @PutMapping("/{id}")
-    public WaypointDto update(@PathVariable Long id, @Valid @RequestBody WaypointDto dto)
-    {
-        return mapper.toDto(service.update(id, mapper.toEntity(dto)));
-    }
-
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/waypoints/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id)
     {
         service.delete(id);

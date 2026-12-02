@@ -18,6 +18,10 @@ public class Generation
     @JoinColumn(name = "user_id")
     private User user;
 
+    @ManyToOne
+    @JoinColumn(name = "trip_id")
+    private Trip trip;
+
     private Integer documentsCount;
     private String status;
     @Column(name = "is_extra")

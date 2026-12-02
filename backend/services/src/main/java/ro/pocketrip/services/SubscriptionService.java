@@ -17,6 +17,7 @@ import ro.pocketrip.services.exceptions.PlanNotFoundException;
 import ro.pocketrip.services.exceptions.SubscriptionNotFoundException;
 import ro.pocketrip.services.exceptions.UserNotFoundException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -27,16 +28,18 @@ public class SubscriptionService
     private final UserRepository user;
     private final PlanRepository plan;
     private final SubscriptionRepository sub;
+    private final PaymentService paymentService;
 
     private final ApplicationEventPublisher events;
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
 
-    public SubscriptionService(UserRepository user, PlanRepository plan, SubscriptionRepository sub, ApplicationEventPublisher events)
+    public SubscriptionService(UserRepository user, PlanRepository plan, SubscriptionRepository sub, PaymentService paymentService, ApplicationEventPublisher events)
     {
         this.user = user;
         this.plan = plan;
         this.sub = sub;
+        this.paymentService = paymentService;
         this.events = events;
     }
 
@@ -125,6 +128,10 @@ public class SubscriptionService
         newOne.setStartDate(LocalDate.now());
         newOne.setStatus("ACTIVE");
         Subscription salvat = sub.save(newOne);
+
+        if (pl.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+            paymentService.payForSubscription(salvat);
+        }
 
         log.info("User {} a schimbat planul pe {}", userId, newPlanId);
         events.publishEvent(new PlanChangedEvent(userId, oldPlanId, newPlanId));

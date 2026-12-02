@@ -16,6 +16,7 @@ import ro.pocketrip.services.exceptions.UserNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Service
 public class GenerationService
@@ -23,14 +24,18 @@ public class GenerationService
     private final GenerationRepository generations;
     private final SubscriptionRepository subscriptions;
     private final UserRepository users;
+    private final PaymentService paymentService;
+    private final ActivityService activity;
 
     private static final Logger log = LoggerFactory.getLogger(GenerationService.class);
 
-    public GenerationService(GenerationRepository generations, SubscriptionRepository subscriptions, UserRepository users)
+    public GenerationService(GenerationRepository generations, SubscriptionRepository subscriptions, UserRepository users, PaymentService paymentService, ActivityService activity)
     {
         this.generations = generations;
         this.subscriptions = subscriptions;
         this.users = users;
+        this.paymentService = paymentService;
+        this.activity = activity;
     }
 
     private boolean withinLimit(Integer limit, long used)
@@ -78,9 +83,24 @@ public class GenerationService
         if(acceptExtra)
         {
             Generation g = save(user, documentsCount, true);
+            paymentService.payForExtraGeneration(g, plan.getExtraPrice());
             log.info("Generare EXTRA pentru user {} la pretul {}", userId, plan.getExtraPrice());
             return new GenerationResult(GenerationOutcome.EXTRA, plan.getExtraPrice(), g.getId());
         }
+
+        // ramura FREE
+        activity.record(user, null, "DOCUMENTS_UPLOADED",
+                Map.of("documentsCount", documentsCount, "extra", false));
+
+        // ramura EXTRA
+                activity.record(user, null, "EXTRA_OFFER_ACCEPTED", Map.of("price", plan.getExtraPrice()));
+                activity.record(user, null, "DOCUMENTS_UPLOADED",
+                        Map.of("documentsCount", documentsCount, "extra", true));
+
+        // ramura LIMIT_REACHED
+                activity.record(user, null, "LIMIT_REACHED",
+                        Map.of("limitDay", String.valueOf(plan.getMaxUsesPerDay()),
+                                "limitMonth", String.valueOf(plan.getMaxUsesPerMonth())));
 
         log.warn("Limita atinsa pentru user {}, generare refuzata", userId);
         return new GenerationResult(GenerationOutcome.LIMIT_REACHED, plan.getExtraPrice(), null);
