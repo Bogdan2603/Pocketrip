@@ -12,10 +12,19 @@ import { Field, Input } from "@/components/ui/form";
 import { Badge, Progress, SheetTitle } from "@/components/ui/misc";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { EVENT_LABEL, PAYMENT_LABEL } from "@/lib/labels";
-import { useEvents, usePayments, usePlans, useSharedTrips, useSubscriptions, useTrips, useUsage } from "@/lib/queries";
+import {
+  useActivePlan,
+  useEvents,
+  usePayments,
+  usePlans,
+  useSharedTrips,
+  useSubscriptions,
+  useTrips,
+  useUsage,
+} from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import type { ActivityEvent, Payment, User } from "@/lib/types";
-import { formatDateTime, formatEuro } from "@/lib/utils";
+import { formatDate, formatDateTime, formatEuro } from "@/lib/utils";
 
 /* ---------- Consum ---------- */
 
@@ -49,12 +58,16 @@ function UsageLine({ label, used, limit }: { label: string; used: number; limit:
 /* ---------- Plăți ---------- */
 
 export function PaymentsSection({ user }: { user: User }) {
+  const { isAdmin } = useSession();
   const payments = usePayments(user.id);
-  const subs = useSubscriptions();
-  const plans = usePlans();
+  // Lista tuturor abonamentelor e doar pentru admin; altfel știm doar abonamentul activ.
+  const subs = useSubscriptions(isAdmin);
+  const plans = usePlans(isAdmin);
+  const active = useActivePlan(user.id);
 
   const describe = (p: Payment) => {
     if (p.purpose === "EXTRA_GENERATION") return "Generare extra";
+    if (p.subscriptionId && p.subscriptionId === active.subscription?.id) return `Abonament ${active.plan?.name}`;
     const planId = subs.data?.find((s) => s.id === p.subscriptionId)?.planId;
     const name = plans.data?.find((plan) => plan.id === planId)?.name;
     return name ? `Abonament ${name}` : "Abonament";
@@ -171,14 +184,15 @@ function Loaded<T>({
 /* ---------- Securitate ---------- */
 
 export function SecuritySection({ user }: { user: User }) {
-  const [verified, setVerified] = useState(false);
+  // 409 la trimitere = e-mailul era deja confirmat (profilul din sesiune poate fi mai vechi).
+  const [confirmedNow, setConfirmedNow] = useState(false);
+  const verified = !!user.emailVerifiedAt || confirmedNow;
 
   const verify = useMutation({
     mutationFn: () => api.account.requestEmailVerification(user.id),
     onSuccess: () => toast.success(`Ți-am trimis un link la ${user.email}.`),
     onError: (error) => {
-      // 409 = e-mailul e deja confirmat; API-ul nu trimite starea în profil
-      if (error instanceof ApiError && error.status === 409) setVerified(true);
+      if (error instanceof ApiError && error.status === 409) setConfirmedNow(true);
       else toast.error(errorMessage(error));
     },
   });
@@ -193,7 +207,10 @@ export function SecuritySection({ user }: { user: User }) {
     <section id="securitate" className="sheet scroll-mt-24 p-6 sm:p-8">
       <SheetTitle>Securitate</SheetTitle>
       <div className="mt-4 divide-y divide-sheet-line">
-        <Row title="Confirmarea e-mailului" text={user.email}>
+        <Row
+          title="Confirmarea e-mailului"
+          text={user.emailVerifiedAt ? `${user.email} · confirmat pe ${formatDate(user.emailVerifiedAt)}` : user.email}
+        >
           {verified ? (
             <Badge tone="ok">
               <Check /> E-mail confirmat

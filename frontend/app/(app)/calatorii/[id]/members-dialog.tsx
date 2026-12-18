@@ -12,6 +12,7 @@ import { Badge, Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/labels";
 import { keys, useMembers, useUser } from "@/lib/queries";
+import { useSession } from "@/lib/session";
 import type { MemberRole, Trip, TripMember } from "@/lib/types";
 import { initials } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export function MembersDialog({
   isOwner: boolean;
 }) {
   const queryClient = useQueryClient();
+  const { isAdmin } = useSession();
   const members = useMembers(trip.id);
   const owner = useUser(trip.userId);
   const [email, setEmail] = useState("");
@@ -37,8 +39,12 @@ export function MembersDialog({
 
   const add = useMutation({
     mutationFn: async () => {
-      // Endpoint-ul cere id-ul contului, deci îl căutăm după e-mail.
+      // Endpoint-ul cere id-ul contului. După e-mail poate căuta doar un admin (GET /api/users).
       const wanted = email.trim().toLowerCase();
+      if (/^\d+$/.test(wanted)) return api.trips.addMember(trip.id, Number(wanted), role);
+      if (!isAdmin) {
+        throw new Error("Scrie ID-ul contului. Persoana îl găsește în Contul meu, la Profil.");
+      }
       const found = (await api.users.list()).find((u) => u.email.toLowerCase() === wanted);
       if (!found) throw new Error("Nu există un cont Pocketrip cu acest e-mail.");
       return api.trips.addMember(trip.id, found.id, role);
@@ -76,7 +82,9 @@ export function MembersDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader
           title="Cine vede călătoria"
-          description={isOwner ? "Adaugă pe cineva care are deja cont Pocketrip." : undefined}
+          description={
+            isOwner ? "Adaugă pe cineva care are deja cont Pocketrip, după ID-ul contului lui." : undefined
+          }
         />
 
         {isOwner && (
@@ -85,16 +93,17 @@ export function MembersDialog({
             className="mb-5 grid items-start gap-3 sm:grid-cols-[1fr_150px_auto]"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!email.trim()) return setProblem("Scrie un e-mail.");
+              if (!email.trim()) return setProblem(isAdmin ? "Scrie un e-mail sau un ID de cont." : "Scrie ID-ul contului.");
               add.mutate();
             }}
           >
-            <Field label="E-mail" htmlFor="m-email" error={problem}>
+            <Field label={isAdmin ? "E-mail sau ID cont" : "ID cont"} htmlFor="m-email" error={problem}>
               <Input
                 id="m-email"
-                type="email"
+                inputMode={isAdmin ? "email" : "numeric"}
+                autoComplete="off"
                 value={email}
-                placeholder="ana@exemplu.ro"
+                placeholder={isAdmin ? "ana@exemplu.ro" : "de ex. 12"}
                 aria-invalid={!!problem}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -118,13 +127,13 @@ export function MembersDialog({
           <ErrorState message={errorMessage(members.error)} onRetry={() => members.refetch()} />
         ) : (
           <ul className="divide-y divide-sheet-line">
-            {owner.data && (
-              <li className="flex items-center gap-3 py-3">
-                <Avatar name={owner.data.displayName} email={owner.data.email} />
-                <p className="min-w-0 flex-1 truncate">{owner.data.displayName || owner.data.email}</p>
-                <Badge tone="sun">Proprietar</Badge>
-              </li>
-            )}
+            <li className="flex items-center gap-3 py-3">
+              <Avatar name={owner.data?.displayName} email={owner.data?.email ?? "?"} />
+              <p className="min-w-0 flex-1 truncate">
+                {owner.data ? owner.data.displayName || owner.data.email : "Cel care a creat călătoria"}
+              </p>
+              <Badge tone="sun">Proprietar</Badge>
+            </li>
             {members.isLoading && <Skeleton className="my-3 h-9 w-full" />}
             {members.data?.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">

@@ -217,7 +217,7 @@ function TripView({ tripId }: { tripId: number }) {
             {trip.description && <p className="mt-3 text-[17px] leading-relaxed text-ink-2">{trip.description}</p>}
             {!isOwner && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[15px] text-ink-2">
-                Călătoria lui {owner.data?.displayName || owner.data?.email || "…"}
+                {owner.data ? `Călătoria lui ${owner.data.displayName || owner.data.email}` : "Împărțită cu tine"}
                 {role && <Badge tone="sun">{ROLE_LABEL[role]}</Badge>}
               </p>
             )}

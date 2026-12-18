@@ -15,11 +15,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, NativeSelect } from "@/components/ui/form";
 import { Badge, SheetTitle } from "@/components/ui/misc";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { keys, sortUserSubscriptions, useActivePlan, usePlans, useSubscriptions } from "@/lib/queries";
+import { keys, sortUserSubscriptions, useActivePlan, usePlans, usePricing, useSubscriptions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { track } from "@/lib/track";
 import { STATUS_LABEL } from "@/lib/labels";
-import type { Plan, User } from "@/lib/types";
+import type { Plan, Subscription, User } from "@/lib/types";
 import { cn, formatDate, formatEuro, initials } from "@/lib/utils";
 import { ActivitySection, DeleteSection, PaymentsSection, SecuritySection, UsageBox } from "./account-extra";
 
@@ -107,7 +107,7 @@ const profileSchema = z.object({
 });
 
 function ProfileSection({ user }: { user: User }) {
-  const { signIn } = useSession();
+  const { updateUser } = useSession();
   const queryClient = useQueryClient();
   const form = useForm({
     resolver: zodResolver(profileSchema),
@@ -118,7 +118,7 @@ function ProfileSection({ user }: { user: User }) {
   const save = useMutation({
     mutationFn: (values: z.infer<typeof profileSchema>) => api.users.update(user.id, { ...values, role: user.role }),
     onSuccess: (updated) => {
-      signIn(updated);
+      updateUser(updated);
       queryClient.invalidateQueries({ queryKey: keys.users });
       toast.success("Profilul a fost salvat.");
     },
@@ -134,13 +134,30 @@ function ProfileSection({ user }: { user: User }) {
         <span className="grid size-14 place-items-center rounded-full bg-sun font-mono text-lg font-semibold">
           {initials(user.displayName, user.email)}
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <SheetTitle>Profil</SheetTitle>
           <p className="text-[15px] text-sheet-muted">
             {user.role === "ADMIN" ? <Badge tone="blue">Administrator</Badge> : "Cum apari în aplicație."}
           </p>
         </div>
+        <button
+          type="button"
+          title="Copiază ID-ul contului"
+          onClick={() =>
+            navigator.clipboard.writeText(String(user.id)).then(
+              () => toast.success("ID-ul contului a fost copiat."),
+              () => toast.error("Nu am putut copia ID-ul."),
+            )
+          }
+          className="cursor-pointer rounded-lg bg-sheet-soft px-3 py-1.5 text-right hover:bg-sheet-line"
+        >
+          <span className="block text-[12px] text-sheet-muted">ID cont</span>
+          <span className="font-mono text-[15px] font-semibold">{user.id}</span>
+        </button>
       </div>
+      <p className="-mt-3 mb-5 text-[13px] text-sheet-muted">
+        Dă ID-ul cuiva care vrea să-ți arate o călătorie de-a lui.
+      </p>
       <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="grid gap-4 sm:grid-cols-2">
         <Field label="Nume afișat" htmlFor="p-name" error={errors.displayName?.message}>
           <Input id="p-name" autoComplete="name" aria-invalid={!!errors.displayName} {...form.register("displayName")} />
@@ -174,7 +191,8 @@ function ProfileSection({ user }: { user: User }) {
 
 function SubscriptionSection({ user }: { user: User }) {
   const queryClient = useQueryClient();
-  const plans = usePlans();
+  // Planurile active, publice; /api/plans e doar pentru admin.
+  const plans = usePricing();
   const active = useActivePlan(user.id);
   const [target, setTarget] = useState<Plan | null>(null);
 
@@ -182,6 +200,7 @@ function SubscriptionSection({ user }: { user: User }) {
     mutationFn: (plan: Plan) => api.subscriptions.changePlan(user.id, plan.id),
     onSuccess: (_, plan) => {
       queryClient.invalidateQueries({ queryKey: keys.subscriptions });
+      queryClient.invalidateQueries({ queryKey: keys.currentSubscription(user.id) });
       queryClient.invalidateQueries({ queryKey: keys.usage(user.id) });
       queryClient.invalidateQueries({ queryKey: keys.payments(user.id) });
       // harta și traseele depind de plan
@@ -279,15 +298,40 @@ function SubscriptionSection({ user }: { user: User }) {
 /* ---------- Istoric ---------- */
 
 function HistorySection({ user }: { user: User }) {
-  const subs = useSubscriptions();
-  const plans = usePlans();
+  const { isAdmin } = useSession();
+  // GET /api/subscriptions e doar pentru admin. Un utilizator obișnuit vede abonamentul activ.
+  const all = useSubscriptions(isAdmin);
+  const plans = usePlans(isAdmin);
+  const active = useActivePlan(user.id);
+  const subs = isAdmin
+    ? all
+    : {
+        error: active.error,
+        isLoading: active.isLoading,
+        refetch: () => {},
+        data: active.subscription
+          ? [
+              {
+                id: active.subscription.id,
+                userId: user.id,
+                planId: active.subscription.plan.id,
+                startDate: active.subscription.startDate,
+                endDate: null,
+                status: active.subscription.status,
+              } satisfies Subscription,
+            ]
+          : [],
+      };
   const mine = sortUserSubscriptions(subs.data, user.id);
-  const planName = (id: number) => plans.data?.find((p) => p.id === id)?.name ?? `Plan #${id}`;
+  const planName = (id: number) =>
+    plans.data?.find((p) => p.id === id)?.name ?? (id === active.plan?.id ? active.plan.name : `Plan #${id}`);
 
   return (
     <section id="istoric" className="sheet scroll-mt-24 p-6 sm:p-8">
       <SheetTitle>Istoric abonamente</SheetTitle>
-      <p className="mt-1 text-[15px] text-sheet-muted">Fiecare schimbare de plan rămâne aici.</p>
+      <p className="mt-1 text-[15px] text-sheet-muted">
+        {isAdmin ? "Fiecare schimbare de plan rămâne aici." : "Deocamdată vezi aici doar abonamentul activ."}
+      </p>
 
       {subs.error ? (
         <div className="mt-5">

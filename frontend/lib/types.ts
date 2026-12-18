@@ -24,6 +24,17 @@ export type User = {
   role: Role;
   displayName: string | null;
   preferredLanguage: Language;
+  /** null = e-mailul nu e confirmat încă */
+  emailVerifiedAt: string | null;
+};
+
+export type AuthResponse = { token: string; user: User };
+
+export type RegisterRequest = {
+  email: string;
+  password: string;
+  displayName: string;
+  preferredLanguage: Language;
 };
 
 export type UserCreateRequest = {

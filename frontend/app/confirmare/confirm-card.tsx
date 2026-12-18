@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -12,7 +12,12 @@ import { useSession } from "@/lib/session";
 export function ConfirmCard() {
   const token = useSearchParams().get("token") ?? "";
   const { user } = useSession();
-  const verify = useMutation({ mutationFn: () => api.account.verifyEmail(token) });
+  const queryClient = useQueryClient();
+  const verify = useMutation({
+    mutationFn: () => api.account.verifyEmail(token),
+    // profilul din sesiune primește emailVerifiedAt
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
+  });
 
   if (verify.isSuccess) {
     return (

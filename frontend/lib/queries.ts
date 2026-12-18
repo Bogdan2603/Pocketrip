@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import { useSession } from "./session";
 import type { Subscription, TravelMode } from "./types";
 
 export const keys = {
@@ -27,20 +28,37 @@ export function usePricing() {
   return useQuery({ queryKey: keys.pricing, queryFn: api.pricing, staleTime: 60_000 });
 }
 
-export function usePlans() {
-  return useQuery({ queryKey: keys.plans, queryFn: api.plans.list });
+/* Planurile (cu cele șterse), toți utilizatorii și toate abonamentele: doar pentru ADMIN. */
+
+export function usePlans(enabled = true) {
+  return useQuery({ queryKey: keys.plans, queryFn: api.plans.list, enabled });
 }
 
-export function useUsers() {
-  return useQuery({ queryKey: keys.users, queryFn: api.users.list });
+export function useUsers(enabled = true) {
+  return useQuery({ queryKey: keys.users, queryFn: api.users.list, enabled });
 }
 
+/** Datele altui cont le poate citi doar un admin; un utilizator obișnuit doar pe ale lui. */
+function useCanRead(userId: number | undefined) {
+  const { user, isAdmin } = useSession();
+  return !!userId && !!user && (isAdmin || user.id === userId);
+}
+
+/** Pentru alt cont decât al tău, fără rol de admin, nu întreabă serverul (ar da 403) și `data` rămâne gol. */
 export function useUser(id: number | undefined) {
-  return useQuery({ queryKey: ["users", id], queryFn: () => api.users.get(id!), enabled: !!id });
+  const { user } = useSession();
+  const allowed = useCanRead(id);
+  const self = !!id && user?.id === id;
+  return useQuery({
+    queryKey: ["users", id],
+    queryFn: () => api.users.get(id!),
+    enabled: allowed && !self,
+    initialData: self ? user : undefined,
+  });
 }
 
-export function useSubscriptions() {
-  return useQuery({ queryKey: keys.subscriptions, queryFn: api.subscriptions.list });
+export function useSubscriptions(enabled = true) {
+  return useQuery({ queryKey: keys.subscriptions, queryFn: api.subscriptions.list, enabled });
 }
 
 export function useUsage(userId: number | undefined) {
@@ -116,10 +134,11 @@ export function sortUserSubscriptions(subs: Subscription[] | undefined, userId: 
 
 /** Abonamentul activ al utilizatorului, cu tot cu plan. */
 export function useActivePlan(userId: number | undefined) {
+  const allowed = useCanRead(userId);
   const current = useQuery({
     queryKey: keys.currentSubscription(userId ?? 0),
     queryFn: () => api.users.subscription(userId!),
-    enabled: !!userId,
+    enabled: allowed,
   });
   // 404 = nu are abonament activ (nu e o eroare de afișat).
   const none = current.error instanceof ApiError && current.error.status === 404;

@@ -166,7 +166,7 @@ const baseSchema = z.object({
 
 function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange: (o: boolean) => void; user: User | null }) {
   const queryClient = useQueryClient();
-  const { user: me, signIn } = useSession();
+  const { user: me, updateUser } = useSession();
   const schema = useMemo(
     () =>
       user
@@ -197,7 +197,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
     },
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: keys.users });
-      if (saved.id === me?.id) signIn(saved);
+      if (saved.id === me?.id) updateUser(saved);
       toast.success(user ? "Utilizatorul a fost actualizat." : `Contul pentru ${saved.email} a fost creat.`);
       onOpenChange(false);
     },

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/primitives";
 import { api, ApiError, errorMessage, fieldErrors } from "@/lib/api";
-import { keys } from "@/lib/queries";
+import { keys, usePricing } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { track } from "@/lib/track";
 
@@ -65,21 +65,23 @@ function LoginForm({ next, onSwitch }: { next: string; onSwitch: () => void }) {
   const form = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: "", password: "" } });
   const { errors, isSubmitting } = form.formState;
 
-  const onSubmit = form.handleSubmit(async ({ email }) => {
+  const onSubmit = form.handleSubmit(async ({ email, password }) => {
     try {
-      // Backend-ul nu are încă /api/auth: căutăm contul după e-mail.
-      const users = await api.users.list();
-      const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-      if (!user) {
-        form.setError("email", { message: "Nu există un cont cu acest e-mail." });
-        return;
-      }
-      signIn(user);
-      track(user.id, "LOGIN");
+      // Serverul înregistrează singur evenimentul LOGIN.
+      const { token, user } = await api.auth.login(email.trim(), password);
+      signIn(token, user);
       toast.success(`Bine ai revenit${user.displayName ? `, ${user.displayName.split(" ")[0]}` : ""}!`);
       router.push(next);
     } catch (error) {
-      toast.error(errorMessage(error));
+      if (error instanceof ApiError && error.status === 401) {
+        // Același mesaj pentru e-mail inexistent și parolă greșită, ca să nu aflăm ce conturi există.
+        form.setError("password", { message: "E-mailul sau parola nu se potrivesc." });
+        form.setFocus("password");
+      } else {
+        const fields = Object.entries(fieldErrors(error));
+        if (!fields.length) toast.error(errorMessage(error));
+        fields.forEach(([name, message]) => form.setError(name as "email", { message }));
+      }
     }
   });
 
@@ -125,6 +127,7 @@ function RegisterForm({ next, onSwitch }: { next: string; onSwitch: () => void }
   const { signIn } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const pricing = usePricing();
   const form = useForm({
     resolver: zodResolver(registerSchema),
     defaultValues: { displayName: "", email: "", password: "", preferredLanguage: "ro" as const },
@@ -133,24 +136,18 @@ function RegisterForm({ next, onSwitch }: { next: string; onSwitch: () => void }
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const user = await api.users.create({ ...values, email: values.email.trim(), role: "USER" });
-
-      // Contul nou pornește pe planul gratuit.
-      const free = sortPlans(await api.pricing().catch(() => [])).find((p) => Number(p.price) === 0);
-      if (free) {
-        await api.subscriptions.changePlan(user.id, free.id).catch(() => {
-          toast.error("Contul e creat, dar nu am putut activa planul Free.");
-        });
-      }
+      // Un singur apel: contul, abonamentul Free și tokenul (rolul e mereu USER).
+      const { token, user } = await api.auth.register({ ...values, email: values.email.trim() });
+      signIn(token, user);
       queryClient.invalidateQueries({ queryKey: keys.subscriptions });
       queryClient.invalidateQueries({ queryKey: keys.users });
-
-      signIn(user);
       track(user.id, "LOGIN");
+
       const mailed = await api.account.requestEmailVerification(user.id).then(
         () => true,
         () => false,
       );
+      const free = sortPlans(pricing.data ?? []).find((p) => Number(p.price) === 0);
       const start = free ? `Contul e gata, pe planul ${free.name}.` : "Contul e gata!";
       toast.success(mailed ? `${start} Ți-am trimis un e-mail de confirmare.` : start);
       router.push(next);

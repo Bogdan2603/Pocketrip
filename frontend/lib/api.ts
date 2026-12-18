@@ -1,3 +1,5 @@
+import toast from "react-hot-toast";
+import { readSession, sessionStore } from "./auth-store";
 import type {
   ActivityEvent,
   ClientEventType,
@@ -16,6 +18,8 @@ import type {
   TripMember,
   Usage,
   User,
+  AuthResponse,
+  RegisterRequest,
   UserCreateRequest,
   Waypoint,
   WaypointInput,
@@ -43,14 +47,25 @@ function messageFor(status: number, body: unknown): string {
   if (body && typeof body === "object" && "message" in body && typeof body.message === "string" && body.message) {
     return body.message;
   }
+  if (status === 401) return "Trebuie să intri în cont.";
+  if (status === 403) return "Nu ai acces aici.";
   if (status === 404) return "Nu am găsit ce căutai.";
   if (status === 409) return "Operația intră în conflict cu datele existente.";
   if (status >= 500) return OFFLINE_MESSAGE;
   return `Cererea a eșuat (${status}).`;
 }
 
+/** Tokenul nu mai e bun (expirat sau semnat cu altă cheie): închidem sesiunea. */
+function expireSession() {
+  sessionStore.write(null);
+  toast.error("Sesiunea a expirat. Intră din nou în cont.", { id: "session-expired" });
+}
+
 async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, headers, ...rest } = init ?? {};
+  // /api/auth/** e deschis: acolo nu trimitem tokenul vechi.
+  const publicPath = path.startsWith("/auth/");
+  const session = publicPath ? null : readSession();
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -58,6 +73,7 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
       headers: {
         Accept: "application/json",
         ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
         ...headers,
       },
       body: json !== undefined ? JSON.stringify(json) : rest.body,
@@ -78,12 +94,24 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
     }
   }
 
+  if (res.status === 401 && session && readSession()?.token === session.token) expireSession();
   if (!res.ok) throw new ApiError(res.status, messageFor(res.status, body), body);
   return body as T;
 }
 
 export const api = {
   pricing: () => request<Plan[]>("/pricing"),
+
+  auth: {
+    /** 401 = e-mail sau parolă greșită (același mesaj pentru ambele). */
+    login: (email: string, password: string) =>
+      request<AuthResponse>("/auth/login", { method: "POST", json: { email, password } }),
+    /** Contul pornește pe planul Free și are mereu rolul USER. */
+    register: (data: RegisterRequest) => request<AuthResponse>("/auth/register", { method: "POST", json: data }),
+  },
+
+  /** Utilizatorul din token. */
+  me: () => request<User>("/me"),
 
   plans: {
     list: () => request<Plan[]>("/plans"),
@@ -97,7 +125,8 @@ export const api = {
     list: () => request<User[]>("/users"),
     get: (id: number) => request<User>(`/users/${id}`),
     create: (data: UserCreateRequest) => request<User>("/users", { method: "POST", json: data }),
-    update: (id: number, user: Omit<User, "id">) =>
+    /** Un utilizator obișnuit nu își poate schimba rolul: serverul îl ignoră. */
+    update: (id: number, user: Omit<User, "id" | "emailVerifiedAt">) =>
       request<User>(`/users/${id}`, { method: "PUT", json: { id, ...user } }),
     remove: (id: number) => request<void>(`/users/${id}`, { method: "DELETE" }),
     /** 404 = nu are abonament activ */
