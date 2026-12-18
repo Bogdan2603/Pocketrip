@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CreditCard, History, Loader2, LogOut, UserRound } from "lucide-react";
+import { Activity, CreditCard, History, Loader2, LogOut, Receipt, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -15,16 +15,21 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, NativeSelect } from "@/components/ui/form";
 import { Badge, SheetTitle } from "@/components/ui/misc";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { keys, sortUserSubscriptions, useActivePlan, useCanGenerate, usePlans, useSubscriptions } from "@/lib/queries";
+import { keys, sortUserSubscriptions, useActivePlan, usePlans, useSubscriptions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import { STATUS_LABEL } from "@/lib/labels";
 import type { Plan, User } from "@/lib/types";
 import { cn, formatDate, formatEuro, initials } from "@/lib/utils";
+import { ActivitySection, DeleteSection, PaymentsSection, SecuritySection, UsageBox } from "./account-extra";
 
 const SECTIONS = [
   { id: "profil", label: "Profil", icon: UserRound },
   { id: "abonament", label: "Abonament", icon: CreditCard },
   { id: "istoric", label: "Istoric abonamente", icon: History },
+  { id: "plati", label: "Istoric plăți", icon: Receipt },
+  { id: "securitate", label: "Securitate", icon: ShieldCheck },
+  { id: "activitate", label: "Activitate", icon: Activity },
 ];
 
 export function AccountScreen() {
@@ -68,6 +73,7 @@ export function AccountScreen() {
           <button
             type="button"
             onClick={() => {
+              track(user.id, "LOGOUT");
               signOut();
               toast.success("Te-ai deconectat.");
               router.push("/");
@@ -82,6 +88,10 @@ export function AccountScreen() {
           <ProfileSection user={user} />
           <SubscriptionSection user={user} />
           <HistorySection user={user} />
+          <PaymentsSection user={user} />
+          <SecuritySection user={user} />
+          <ActivitySection user={user} />
+          <DeleteSection user={user} />
         </div>
       </div>
     </>
@@ -166,14 +176,16 @@ function SubscriptionSection({ user }: { user: User }) {
   const queryClient = useQueryClient();
   const plans = usePlans();
   const active = useActivePlan(user.id);
-  const canGenerate = useCanGenerate(user.id);
   const [target, setTarget] = useState<Plan | null>(null);
 
   const change = useMutation({
     mutationFn: (plan: Plan) => api.subscriptions.changePlan(user.id, plan.id),
     onSuccess: (_, plan) => {
       queryClient.invalidateQueries({ queryKey: keys.subscriptions });
-      queryClient.invalidateQueries({ queryKey: keys.canGenerate(user.id) });
+      queryClient.invalidateQueries({ queryKey: keys.usage(user.id) });
+      queryClient.invalidateQueries({ queryKey: keys.payments(user.id) });
+      // harta și traseele depind de plan
+      queryClient.invalidateQueries({ queryKey: keys.trips });
       toast.success(`Ai trecut pe planul ${plan.name}.`);
       setTarget(null);
     },
@@ -197,18 +209,7 @@ function SubscriptionSection({ user }: { user: User }) {
             <p className="mt-1 text-[15px] text-sheet-muted">Nu ai un abonament activ. Alege un plan mai jos.</p>
           ) : null}
         </div>
-        {active.plan && (
-          <div className="rounded-xl bg-sheet-soft px-4 py-3 text-[14px]">
-            <p className="text-sheet-muted">Generări incluse acum</p>
-            <p className="font-semibold">
-              {canGenerate.isLoading ? "…" : canGenerate.data ? (
-                <span className="text-ok">Disponibile</span>
-              ) : (
-                <span className="text-wait">Limită atinsă · extra {formatEuro(active.plan.extraPrice)}</span>
-              )}
-            </p>
-          </div>
-        )}
+        {active.plan && <UsageBox userId={user.id} />}
       </div>
 
       {plans.error ? (
@@ -233,7 +234,10 @@ function SubscriptionSection({ user }: { user: User }) {
                         className="w-full"
                         variant={isCurrent ? "outline" : upgrade && plan.mapEnabled ? "primary" : "outline"}
                         disabled={isCurrent}
-                        onClick={() => setTarget(plan)}
+                        onClick={() => {
+                          if (upgrade) track(user.id, "UPGRADE_STARTED", { properties: { planId: plan.id } });
+                          setTarget(plan);
+                        }}
                       >
                         {isCurrent ? "Planul tău" : upgrade ? `Treci la ${plan.name}` : `Trec la ${plan.name}`}
                       </Button>
@@ -249,7 +253,13 @@ function SubscriptionSection({ user }: { user: User }) {
 
       <ConfirmDialog
         open={!!target}
-        onOpenChange={(open) => !open && setTarget(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (target && Number(target.price) > currentPrice) {
+            track(user.id, "UPGRADE_CANCELLED", { properties: { planId: target.id } });
+          }
+          setTarget(null);
+        }}
         tone="primary"
         title={`Treci pe ${target?.name}?`}
         description={

@@ -14,7 +14,7 @@ export function RequireSession({ children, admin = false }: { children: ReactNod
   useEffect(() => {
     if (!ready) return;
     if (!user) router.replace(`/autentificare?next=${encodeURIComponent(pathname)}`);
-    else if (admin && !isAdmin) router.replace("/incarca");
+    else if (admin && !isAdmin) router.replace("/calatorii");
   }, [ready, user, admin, isAdmin, router, pathname]);
 
   if (!ready || !allowed) {

@@ -3,6 +3,7 @@ package ro.pocketrip.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.TripDto;
 import ro.pocketrip.dto.TripRequest;
@@ -25,12 +26,14 @@ public class TripController
     }
 
     @GetMapping("/users/{userId}/trips")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public List<TripDto> getForUser(@PathVariable Long userId)
     {
         return service.getForUser(userId).stream().map(mapper::toDto).toList();
     }
 
     @PostMapping("/users/{userId}/trips")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public ResponseEntity<TripDto> create(@PathVariable Long userId,
                                           @Valid @RequestBody TripRequest req)
     {

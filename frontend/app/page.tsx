@@ -71,7 +71,7 @@ export default function Home() {
               </a>
             </div>
             <p className="mt-5 font-mono text-[12px] text-ink-3">
-              Fără card · 3 generări pe zi gratuit · documentele nu se păstrează
+              Fără card · generări gratuite în fiecare zi · documentele nu se păstrează
             </p>
           </div>
 

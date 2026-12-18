@@ -2,6 +2,7 @@ package ro.pocketrip.controllers;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.PasswordResetConfirm;
 import ro.pocketrip.dto.PasswordResetRequest;
@@ -21,6 +22,7 @@ public class TokenController
     }
 
     @PostMapping("/users/{userId}/verify-email/request")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public ResponseEntity<Void> requestVerification(@PathVariable Long userId)
     {
         service.requestEmailVerification(userId);

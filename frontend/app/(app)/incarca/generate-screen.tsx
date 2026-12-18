@@ -15,25 +15,26 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/form";
-import { Badge, Skeleton } from "@/components/ui/misc";
+import { Badge, Progress, Skeleton } from "@/components/ui/misc";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { keys, useActivePlan, useCanGenerate } from "@/lib/queries";
+import { keys, useActivePlan, useTrip, useUsage } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import type { GenerationResult } from "@/lib/types";
-import { cn, formatBytes, formatEuro, limitLabel } from "@/lib/utils";
+import { cn, formatBytes, formatEuro } from "@/lib/utils";
 
 const ACCEPTED = ["application/pdf", "image/jpeg", "image/png"];
 const ACCEPTED_EXT = /\.(pdf|jpe?g|png)$/i;
 const MAX_BYTES = 10 * 1024 * 1024;
 
 type DocFile = { id: string; file: File; problem?: string };
-type Done = GenerationResult & { tripName: string; documents: number; at: Date };
 
 function checkFile(file: File): string | undefined {
   if (!ACCEPTED.includes(file.type) && !ACCEPTED_EXT.test(file.name)) return "Format neacceptat: doar PDF, JPG sau PNG.";
@@ -51,11 +52,15 @@ export function GenerateScreen() {
   const [files, setFiles] = useState<DocFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [extraOffer, setExtraOffer] = useState<number | null>(null);
-  const [history, setHistory] = useState<Done[]>([]);
+  const router = useRouter();
+
+  // /incarca?calatorie=3 vine din pagina unei călătorii
+  const targetId = Number(useSearchParams().get("calatorie")) || 0;
+  const target = useTrip(targetId);
 
   const active = useActivePlan(user?.id);
-  const canGenerate = useCanGenerate(user?.id);
-  const noSubscription = canGenerate.error instanceof ApiError && canGenerate.error.status === 404;
+  const usage = useUsage(user?.id);
+  const noSubscription = usage.error instanceof ApiError && usage.error.status === 404;
 
   const valid = files.filter((f) => !f.problem);
 
@@ -79,24 +84,42 @@ export function GenerateScreen() {
   };
 
   const generate = useMutation({
-    mutationFn: (acceptExtra: boolean) => api.generations.request(user!.id, valid.length, acceptExtra),
-    onSuccess: (result) => {
+    mutationFn: async (acceptExtra: boolean) => {
+      const result = await api.generations.request(user!.id, valid.length, acceptExtra);
+      // Generarea e deja numărată; dacă aici dă eroare, nu o repetăm.
+      const trip =
+        target.data ??
+        (await api.trips
+          .create(user!.id, {
+            title: tripName.trim() || "Călătorie fără nume",
+            description: null,
+            startDate: null,
+            endDate: null,
+          })
+          .catch(() => null));
+      return { result, trip };
+    },
+    onSuccess: ({ result, trip }) => {
       setExtraOffer(null);
-      const name = tripName.trim() || "Călătorie fără nume";
-      setHistory((h) => [{ ...result, tripName: name, documents: valid.length, at: new Date() }, ...h]);
       setFiles([]);
       setTripName("");
-      queryClient.invalidateQueries({ queryKey: keys.canGenerate(user!.id) });
+      for (const queryKey of [keys.usage(user!.id), keys.payments(user!.id), keys.trips]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+      if (!trip) {
+        toast.error("Generarea s-a făcut, dar nu am putut crea călătoria. Creeaz-o din pagina Călătorii.");
+        return;
+      }
       toast.success(
-        result.outcome === "EXTRA"
-          ? `Program generat. Generare extra: ${formatEuro(result.price)}.`
-          : "Programul e gata!",
+        result.outcome === "EXTRA" ? `Gata. Generare extra: ${formatEuro(result.price)}.` : "Gata, călătoria e pregătită.",
       );
+      router.push(`/calatorii/${trip.id}`);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 402) {
         const body = error.body as GenerationResult | null;
         setExtraOffer(Number(body?.price ?? active.plan?.extraPrice ?? 0));
+        track(user!.id, "EXTRA_OFFER_SHOWN", { properties: { price: body?.price ?? null } });
         return;
       }
       setExtraOffer(null);
@@ -109,7 +132,7 @@ export function GenerateScreen() {
   return (
     <>
       <PageHeading
-        eyebrow="Călătorie nouă"
+        eyebrow={target.data ? target.data.title : "Călătorie nouă"}
         title="Încarcă documentele"
         description="Pune biletele și rezervările. Le citim, scoatem orele, adresele și codurile, apoi facem programul pe zile."
       />
@@ -117,15 +140,21 @@ export function GenerateScreen() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
         {/* coloana principală */}
         <div className="sheet p-5 sm:p-7">
-          <Field label="Numele călătoriei" htmlFor="trip-name" hint="Îl vezi pe pagina călătoriei și în PDF.">
-            <Input
-              id="trip-name"
-              value={tripName}
-              onChange={(e) => setTripName(e.target.value)}
-              placeholder="Roma, 3 zile"
-              maxLength={80}
-            />
-          </Field>
+          {targetId ? (
+            <p className="text-[15px] text-sheet-muted">
+              Documentele merg la <b className="text-sheet-ink">{target.data?.title ?? "călătoria aleasă"}</b>.
+            </p>
+          ) : (
+            <Field label="Numele călătoriei" htmlFor="trip-name" hint="Îl vezi pe pagina călătoriei și în PDF.">
+              <Input
+                id="trip-name"
+                value={tripName}
+                onChange={(e) => setTripName(e.target.value)}
+                placeholder="Roma, 3 zile"
+                maxLength={80}
+              />
+            </Field>
+          )}
 
           <div
             onDragOver={(e) => {
@@ -243,23 +272,19 @@ export function GenerateScreen() {
             ) : plan ? (
               <>
                 <p className="mt-1 font-display text-2xl font-extrabold tracking-tight">{plan.name}</p>
-                <dl className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-sheet-soft p-3">
-                    <dt className="text-[13px] text-sheet-muted">Pe zi</dt>
-                    <dd className="font-mono text-xl font-semibold">{limitLabel(plan.maxUsesPerDay)}</dd>
+                {usage.data && (
+                  <div className="mt-4 grid gap-3">
+                    <UsageBar label="Azi" used={usage.data.usedToday} limit={usage.data.limitToday} />
+                    <UsageBar label="Luna aceasta" used={usage.data.usedThisMonth} limit={usage.data.limitThisMonth} />
                   </div>
-                  <div className="rounded-xl bg-sheet-soft p-3">
-                    <dt className="text-[13px] text-sheet-muted">Pe lună</dt>
-                    <dd className="font-mono text-xl font-semibold">{limitLabel(plan.maxUsesPerMonth)}</dd>
-                  </div>
-                </dl>
+                )}
               </>
             ) : (
               <p className="mt-1 text-[15px] text-sheet-muted">Nu ai un abonament activ.</p>
             )}
 
             <div className="mt-4">
-              {canGenerate.isLoading ? (
+              {usage.isLoading ? (
                 <Skeleton className="h-11 w-full text-[#111]" />
               ) : noSubscription ? (
                 <Notice tone="bad">
@@ -268,14 +293,14 @@ export function GenerateScreen() {
                     Alege un plan
                   </Link>
                 </Notice>
-              ) : canGenerate.error ? (
-                <Notice tone="bad">{errorMessage(canGenerate.error)}</Notice>
-              ) : canGenerate.data ? (
+              ) : usage.error ? (
+                <Notice tone="bad">{errorMessage(usage.error)}</Notice>
+              ) : usage.data?.canGenerate ? (
                 <Notice tone="ok">Mai ai generări incluse în plan.</Notice>
               ) : (
                 <Notice tone="wait">
                   Ai folosit generările incluse. Următoarea costă{" "}
-                  <b className="font-mono">{formatEuro(plan?.extraPrice)}</b>.
+                  <b className="font-mono">{formatEuro(usage.data?.extraPrice)}</b>.
                 </Notice>
               )}
             </div>
@@ -287,7 +312,7 @@ export function GenerateScreen() {
             <Button
               size="lg"
               className="mt-4 w-full"
-              disabled={valid.length === 0 || generate.isPending || noSubscription}
+              disabled={valid.length === 0 || generate.isPending || noSubscription || (!!targetId && !target.data)}
               onClick={() => generate.mutate(false)}
             >
               {generate.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
@@ -324,38 +349,13 @@ export function GenerateScreen() {
         </aside>
       </div>
 
-      {history.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-4 text-2xl text-ink">Generate acum</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {history.map((g) => (
-              <motion.li
-                key={`${g.generationId}-${g.at.getTime()}`}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="sheet p-5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-display text-lg leading-tight font-extrabold tracking-tight">{g.tripName}</p>
-                  {g.outcome === "EXTRA" ? (
-                    <Badge tone="wait">Extra · {formatEuro(g.price)}</Badge>
-                  ) : (
-                    <Badge tone="ok">Inclus</Badge>
-                  )}
-                </div>
-                <p className="mt-2 font-mono text-[12px] text-sheet-muted">
-                  #{g.generationId} · {g.documents} {g.documents === 1 ? "document" : "documente"} ·{" "}
-                  {g.at.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}
-                </p>
-              </motion.li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <ConfirmDialog
         open={extraOffer !== null}
-        onOpenChange={(open) => !open && setExtraOffer(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          track(user!.id, "EXTRA_OFFER_DECLINED");
+          setExtraOffer(null);
+        }}
         title="Ai folosit generările incluse"
         description={
           <>
@@ -373,6 +373,18 @@ export function GenerateScreen() {
         </p>
       </ConfirmDialog>
     </>
+  );
+}
+
+function UsageBar({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  return (
+    <div>
+      <p className="mb-1.5 flex justify-between text-[14px]">
+        <span className="text-sheet-muted">{label}</span>
+        <span className="font-mono font-semibold">{limit == null ? `${used} · nelimitat` : `${used} din ${limit}`}</span>
+      </p>
+      {limit != null && <Progress value={used} max={limit} />}
+    </div>
   );
 }
 

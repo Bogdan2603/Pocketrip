@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, LogIn, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,15 +13,16 @@ import { sortPlans } from "@/components/plan-card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/primitives";
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { api, ApiError, errorMessage, fieldErrors } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 
 type Mode = "autentificare" | "cont-nou";
 
 function safeNext(value: string | null) {
   // doar căi interne, ca să nu putem fi trimiși pe alt site
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/incarca";
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/calatorii";
 }
 
 export function AuthCard() {
@@ -73,6 +75,7 @@ function LoginForm({ next, onSwitch }: { next: string; onSwitch: () => void }) {
         return;
       }
       signIn(user);
+      track(user.id, "LOGIN");
       toast.success(`Bine ai revenit${user.displayName ? `, ${user.displayName.split(" ")[0]}` : ""}!`);
       router.push(next);
     } catch (error) {
@@ -92,13 +95,9 @@ function LoginForm({ next, onSwitch }: { next: string; onSwitch: () => void }) {
       <Field label="Parolă" htmlFor="login-password" error={errors.password?.message}>
         <Input id="login-password" type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...form.register("password")} />
       </Field>
-      <button
-        type="button"
-        className="-mt-1 cursor-pointer justify-self-end text-sm font-semibold text-route hover:underline"
-        onClick={() => toast("Resetarea parolei vine în curând.", { icon: "✉️" })}
-      >
+      <Link href="/resetare" className="-mt-1 justify-self-end text-sm font-semibold text-route hover:underline">
         Ai uitat parola?
-      </button>
+      </Link>
       <Button type="submit" size="lg" disabled={isSubmitting}>
         {isSubmitting && <Loader2 className="animate-spin" />}
         Intră în cont
@@ -147,13 +146,21 @@ function RegisterForm({ next, onSwitch }: { next: string; onSwitch: () => void }
       queryClient.invalidateQueries({ queryKey: keys.users });
 
       signIn(user);
-      toast.success(free ? `Contul e gata. Ești pe planul ${free.name}.` : "Contul e gata!");
+      track(user.id, "LOGIN");
+      const mailed = await api.account.requestEmailVerification(user.id).then(
+        () => true,
+        () => false,
+      );
+      const start = free ? `Contul e gata, pe planul ${free.name}.` : "Contul e gata!";
+      toast.success(mailed ? `${start} Ți-am trimis un e-mail de confirmare.` : start);
       router.push(next);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         form.setError("email", { message: "Există deja un cont cu acest e-mail." });
       } else {
-        toast.error(errorMessage(error));
+        const fields = Object.entries(fieldErrors(error));
+        if (!fields.length) toast.error(errorMessage(error));
+        fields.forEach(([name, message]) => form.setError(name as "email", { message }));
       }
     }
   });

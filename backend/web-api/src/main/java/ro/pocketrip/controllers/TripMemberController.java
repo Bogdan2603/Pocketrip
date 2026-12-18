@@ -3,6 +3,7 @@ package ro.pocketrip.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.TripDto;
 import ro.pocketrip.dto.TripMemberDto;
@@ -61,6 +62,7 @@ public class TripMemberController
     }
 
     @GetMapping("/users/{userId}/shared-trips")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public List<TripDto> sharedWith(@PathVariable Long userId)
     {
         return service.getSharedWith(userId).stream().map(tripMapper::toDto).toList();

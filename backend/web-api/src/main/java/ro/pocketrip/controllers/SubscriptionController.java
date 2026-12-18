@@ -3,6 +3,7 @@ package ro.pocketrip.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.ChangePlanRequest;
 import ro.pocketrip.dto.SubscriptionDto;
@@ -63,6 +64,7 @@ public class SubscriptionController
     }
 
     @PostMapping("/user/{userId}/change-plan")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public ResponseEntity<SubscriptionDto> changePlan(@PathVariable Long userId,
                                                       @Valid @RequestBody ChangePlanRequest request)
     {

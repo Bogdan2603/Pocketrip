@@ -40,7 +40,7 @@ export function UsersTab() {
     mutationFn: ({ user, planId }: { user: User; planId: number }) => api.subscriptions.changePlan(user.id, planId),
     onSuccess: (_, { user, planId }) => {
       queryClient.invalidateQueries({ queryKey: keys.subscriptions });
-      queryClient.invalidateQueries({ queryKey: keys.canGenerate(user.id) });
+      queryClient.invalidateQueries({ queryKey: keys.usage(user.id) });
       const name = plans.data?.find((p) => p.id === planId)?.name;
       toast.success(`${user.displayName || user.email} e acum pe ${name ?? "noul plan"}.`);
     },

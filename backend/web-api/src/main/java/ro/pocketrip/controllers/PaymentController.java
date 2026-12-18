@@ -1,5 +1,6 @@
 package ro.pocketrip.controllers;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +25,7 @@ public class PaymentController
     }
 
     @GetMapping("/users/{userId}/payments")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public List<PaymentDto> getForUser(@PathVariable Long userId)
     {
         return service.getForUser(userId).stream().map(mapper::toDto).toList();

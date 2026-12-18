@@ -27,6 +27,13 @@ export function formatDate(iso: string | null | undefined) {
   return dateFmt.format(new Date(y, m - 1, d));
 }
 
+/** "2026-12-02T15:13:55.3" -> "02 dec. 2026, 15:13" */
+export function formatDateTime(iso: string | null | undefined) {
+  if (!iso) return "—";
+  const [date, time = ""] = iso.split("T");
+  return `${formatDate(date)}, ${time.slice(0, 5)}`;
+}
+
 export function limitLabel(value: number | null | undefined) {
   return value == null ? "nelimitat" : String(value);
 }

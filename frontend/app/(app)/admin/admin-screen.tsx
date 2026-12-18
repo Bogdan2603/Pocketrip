@@ -1,9 +1,10 @@
 "use client";
 
-import { CreditCard, Layers, Users } from "lucide-react";
+import { Activity, CreditCard, Layers, Users } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/primitives";
 import { usePlans, useSubscriptions, useUsers } from "@/lib/queries";
+import { ActivityTab } from "./activity-tab";
 import { PlansTab } from "./plans-tab";
 import { SubscriptionsTab } from "./subscriptions-tab";
 import { UsersTab } from "./users-tab";
@@ -23,7 +24,6 @@ export function AdminScreen() {
       <PageHeading
         eyebrow="Administrare"
         title="Planuri, utilizatori, abonamente"
-        description="Tot ce se poate face acum prin API-ul Pocketrip."
       />
       <Tabs defaultValue="planuri">
         <TabsList className="mb-6 bg-ink/[0.08] text-ink">
@@ -36,6 +36,9 @@ export function AdminScreen() {
           <TabsTrigger value="abonamente">
             <CreditCard /> Abonamente <Count value={subs.data?.length} />
           </TabsTrigger>
+          <TabsTrigger value="activitate">
+            <Activity /> Activitate
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="planuri" className="outline-none">
           <PlansTab />
@@ -45,6 +48,9 @@ export function AdminScreen() {
         </TabsContent>
         <TabsContent value="abonamente" className="outline-none">
           <SubscriptionsTab />
+        </TabsContent>
+        <TabsContent value="activitate" className="outline-none">
+          <ActivityTab />
         </TabsContent>
       </Tabs>
     </>

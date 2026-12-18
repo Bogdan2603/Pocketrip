@@ -167,6 +167,32 @@
   }
 }
 
+/* Durata unui drum, pe hartă */
+.map-duration {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f4fb5;
+  font: 600 11px/18px var(--font-plex-mono), monospace;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgb(17 17 17 / 0.12);
+}
+
+.leaflet-container.leaflet-container {
+  font-family: var(--font-karla), system-ui, sans-serif;
+  background: #eaf0e6;
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #111;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

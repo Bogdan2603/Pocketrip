@@ -23,7 +23,7 @@ export default function AuthPage() {
             Pui biletele și rezervările, primești programul pe zile și ore, cu codurile lângă fiecare oprire.
           </p>
           <BoardingPass />
-          <p className="mt-6 font-mono text-[12px] text-ink-3">Documentele nu se păstrează: le citim și le ștergem imediat.</p>
+          <p className="mt-12 font-mono text-[12px] text-ink-3">Documentele nu se păstrează: le citim și le ștergem imediat.</p>
         </div>
         <div className="order-1 lg:order-2">
           <Suspense fallback={<div className="sheet h-[520px] w-full" />}>

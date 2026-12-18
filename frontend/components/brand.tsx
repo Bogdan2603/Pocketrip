@@ -50,7 +50,7 @@ export function Wallpaper({ opacity = 0.05 }: { opacity?: number }) {
   return (
     <svg
       aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[var(--wallpaper)]"
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full text-[var(--wallpaper)] print:hidden"
       style={{ opacity }}
     >
       <defs>

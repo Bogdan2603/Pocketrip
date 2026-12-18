@@ -37,7 +37,7 @@ export function SiteHeader() {
           ) : user ? (
             <>
               <Button asChild size="md" className="hidden sm:inline-flex">
-                <Link href="/incarca">
+                <Link href="/calatorii">
                   Deschide aplicația <ArrowRight />
                 </Link>
               </Button>

@@ -4,6 +4,7 @@ import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ro.pocketrip.models.User;
 import ro.pocketrip.models.UserToken;
@@ -32,12 +33,13 @@ public class TokenService
 
     private final UserTokenRepository tokens;
     private final UserRepository users;
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder encoder;
 
-    public TokenService(UserTokenRepository tokens, UserRepository users)
+    public TokenService(UserTokenRepository tokens, UserRepository users, PasswordEncoder encoder)
     {
         this.tokens = tokens;
         this.users = users;
+        this.encoder = encoder;
     }
 
     // ---------- confirmarea e-mailului ----------

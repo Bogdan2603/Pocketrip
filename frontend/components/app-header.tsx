@@ -8,8 +8,8 @@ import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/incarca", label: "Călătorie nouă" },
-  { href: "/opriri", label: "Opriri" },
+  { href: "/calatorii", label: "Călătorii" },
+  { href: "/incarca", label: "Încarcă documente" },
   { href: "/cont", label: "Contul meu" },
 ];
 
@@ -19,9 +19,9 @@ export function AppHeader() {
   const links = isAdmin ? [...LINKS, { href: "/admin", label: "Administrare" }] : LINKS;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-desk/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-desk/85 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Logo href="/incarca" />
+        <Logo href="/calatorii" />
         <nav className="dot-sep hidden items-center text-[15px] font-medium text-ink-2 md:flex">
           {links.map((link) => (
             <span key={link.href}>

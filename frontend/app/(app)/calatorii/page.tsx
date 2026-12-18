@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { RequireSession } from "@/components/require-session";
-import { WaypointsScreen } from "./waypoints-screen";
+import { TripsScreen } from "./trips-screen";
 
-export const metadata: Metadata = { title: "Opriri" };
+export const metadata: Metadata = { title: "Călătorii" };
 
 export default function Page() {
   return (
     <RequireSession>
-      <WaypointsScreen />
+      <TripsScreen />
     </RequireSession>
   );
 }

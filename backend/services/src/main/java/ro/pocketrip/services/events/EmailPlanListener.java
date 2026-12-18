@@ -6,7 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
-public class EmailPlanListener {
+public class EmailPlanListener
+{
     private static final Logger log = LoggerFactory.getLogger(EmailPlanListener.class);
 
     @TransactionalEventListener

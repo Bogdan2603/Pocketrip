@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { ErrorState } from "@/components/page-heading";
 import { PlanCard, PlanCardSkeleton, sortPlans } from "@/components/plan-card";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api";
 import { usePricing } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import { formatEuro } from "@/lib/utils";
 
 export function Pricing() {
@@ -16,13 +18,28 @@ export function Pricing() {
   const extra = plans.find((p) => Number(p.extraPrice) > 0)?.extraPrice;
   const target = user ? "/cont#abonament" : "/autentificare?mod=cont-nou";
 
+  // Raportăm o singură dată, când planurile chiar ajung pe ecran.
+  const box = useRef<HTMLDivElement>(null);
+  const userId = user?.id;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !userId) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      track(userId, "PRICING_VIEWED");
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [userId]);
+
   if (pricing.error) {
     return <ErrorState message={errorMessage(pricing.error)} onRetry={() => pricing.refetch()} />;
   }
 
   return (
     <>
-      <div className="grid justify-center gap-5 md:grid-cols-[repeat(auto-fit,minmax(260px,350px))]">
+      <div ref={box} className="grid justify-center gap-5 md:grid-cols-[repeat(auto-fit,minmax(260px,350px))]">
         {pricing.isLoading
           ? [0, 1, 2].map((i) => <PlanCardSkeleton key={i} />)
           : plans.map((plan) => (

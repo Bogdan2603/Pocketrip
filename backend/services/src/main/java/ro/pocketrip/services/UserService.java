@@ -1,6 +1,7 @@
 package ro.pocketrip.services;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ro.pocketrip.models.User;
 import ro.pocketrip.repositories.UserRepository;
@@ -14,11 +15,12 @@ import java.util.Optional;
 public class UserService
 {
     private final UserRepository userRepository;
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder encoder;
 
-    public UserService(UserRepository userRepository)
+    public UserService(UserRepository userRepository, PasswordEncoder encoder)
     {
         this.userRepository = userRepository;
+        this.encoder = encoder;
     }
 
     public List<User> getAll()

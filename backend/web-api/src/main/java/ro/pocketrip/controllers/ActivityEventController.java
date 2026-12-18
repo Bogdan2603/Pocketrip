@@ -3,6 +3,7 @@ package ro.pocketrip.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.dto.ActivityEventDto;
 import ro.pocketrip.dto.ActivityEventRequest;
@@ -29,6 +30,7 @@ public class ActivityEventController
 
     // frontend-ul raportează o acțiune (ex. a deschis pagina de prețuri)
     @PostMapping("/users/{userId}/events")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public ResponseEntity<ActivityEventDto> record(@PathVariable Long userId,
                                                    @Valid @RequestBody ActivityEventRequest req)
     {
@@ -38,6 +40,7 @@ public class ActivityEventController
 
     // istoricul acțiunilor unui user
     @GetMapping("/users/{userId}/events")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public List<ActivityEventDto> getForUser(@PathVariable Long userId)
     {
         return service.getForUser(userId).stream().map(mapper::toDto).toList();

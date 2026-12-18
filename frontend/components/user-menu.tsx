@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/primitives";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import { initials } from "@/lib/utils";
 
 export function UserMenu() {
@@ -48,6 +49,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {
+            track(user.id, "LOGOUT");
             signOut();
             toast.success("Te-ai deconectat. Drum bun!");
             router.push("/");

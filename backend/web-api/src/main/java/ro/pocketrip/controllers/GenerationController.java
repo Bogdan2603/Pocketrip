@@ -3,6 +3,7 @@ package ro.pocketrip.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ro.pocketrip.services.GenerationOutcome;
 import ro.pocketrip.services.GenerationResult;
@@ -21,12 +22,14 @@ public class GenerationController
     }
 
     @GetMapping("/{userId}/can-generate")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public boolean canGenerate(@PathVariable Long userId)
     {
         return service.canGeneratForFree(userId);
     }
 
     @PostMapping("/{userId}/generations")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public ResponseEntity<GenerationResult> generate(@PathVariable Long userId,
                                                      @Valid @RequestBody GenerationRequest request)
     {
@@ -38,6 +41,7 @@ public class GenerationController
     }
 
     @GetMapping("/{userId}/usage")
+    @PreAuthorize("@access.isSelfOrAdmin(#userId, authentication)")
     public UsageResult usageResult(@PathVariable Long userId)
     {
         return service.usage(userId);

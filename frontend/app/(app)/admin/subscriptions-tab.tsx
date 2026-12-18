@@ -44,7 +44,7 @@ export function SubscriptionsTab() {
 
   const invalidate = (userId: number) => {
     queryClient.invalidateQueries({ queryKey: keys.subscriptions });
-    queryClient.invalidateQueries({ queryKey: keys.canGenerate(userId) });
+    queryClient.invalidateQueries({ queryKey: keys.usage(userId) });
   };
 
   const setStatus = useMutation({
